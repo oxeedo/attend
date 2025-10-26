@@ -1,5 +1,6 @@
 import 'screens/login_screen.dart';
 import 'screens/register_screen.dart';
+import 'screens/qr_scanner_screen.dart';
 import 'providers/auth_provider.dart';
 import 'package:flutter/material.dart';
 import 'screens/dashboard_screen.dart';
@@ -61,6 +62,10 @@ class _MyAppState extends State<MyApp> {
         GoRoute(
           path: '/dashboard',
           builder: (context, state) => const DashboardScreen(),
+        ),
+        GoRoute(
+          path: '/scanner',
+          builder: (context, state) => QRScannerScreen(),
         ),
       ],
     );

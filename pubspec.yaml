@@ -82,6 +82,7 @@ dependencies:
 
   # Charts for statistics
   fl_chart: ^0.69.0
+  mobile_scanner: ^3.5.0
 
 dev_dependencies:
   flutter_test:
@@ -95,7 +96,6 @@ dev_dependencies:
   flutter_lints: ^5.0.0
   flutter_launcher_icons: 0.14.4
   # add flutter_launcher_icons config (below existing flutter_native_splash config)
-# ...existing code...
 flutter_icons:
   android: true
   ios: true
@@ -105,8 +105,6 @@ flutter_icons:
   # optional adaptive icon images (uncomment and provide paths if you have separate assets)
   # adaptive_icon_background: "assets/core/icon_background.png"
   # adaptive_icon_foreground: "assets/core/icon_foreground.png"
-# ...existing code...
-
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 

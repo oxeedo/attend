@@ -35,29 +35,39 @@ class _LoginScreenState extends State<LoginScreen> {
         _emailController.text.trim(),
         _passwordController.text,
       );
-      debugPrint(
-        '🔒 login success=$success, error="${authProvider.errorMessage}"',
-      );
-
-      if (!mounted) return;
 
       if (success) {
-        // navigate after success
         context.go('/dashboard');
       } else {
-        final msg = authProvider.errorMessage ?? 'Login failed';
-        Fluttertoast.showToast(msg: msg, toastLength: Toast.LENGTH_LONG);
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: Colors.red),
+        Fluttertoast.cancel();
+        Fluttertoast.showToast(
+          msg: 'Invalid email or password',
+          toastLength: Toast.LENGTH_LONG,
         );
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Invalid email or password')),
+          );
+        }
       }
     } catch (e, st) {
       debugPrint('❌ Login exception: $e\n$st');
-      final msg = e.toString();
-      Fluttertoast.showToast(msg: msg, toastLength: Toast.LENGTH_LONG);
+      String errorMessage = e.toString();
+      Color errorColor = Colors.red;
+
+      if (errorMessage.toLowerCase().contains('socket') ||
+          errorMessage.toLowerCase().contains('network') ||
+          errorMessage.toLowerCase().contains('connection') ||
+          errorMessage.toLowerCase().contains('timeout') ||
+          errorMessage.toLowerCase().contains('unreachable')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+        errorColor = Colors.orange;
+      }
+
+      Fluttertoast.showToast(msg: errorMessage, toastLength: Toast.LENGTH_LONG);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(msg), backgroundColor: Colors.red),
+          SnackBar(content: Text(errorMessage), backgroundColor: errorColor),
         );
       }
     }

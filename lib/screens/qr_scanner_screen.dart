@@ -4,6 +4,7 @@ import 'package:fluttertoast/fluttertoast.dart';
 import '../services/attendance_service.dart';
 import '../services/student_service.dart';
 import '../models/attendance.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
 
 class QRScannerScreen extends StatefulWidget {
   const QRScannerScreen({super.key});
@@ -16,9 +17,12 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
   bool _isRecording = false;
   final TextEditingController _studentIdController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
+  final MobileScannerController _scannerController = MobileScannerController();
+  bool _hasScanned = false;
 
   @override
   void dispose() {
+    _scannerController.dispose();
     _studentIdController.dispose();
     super.dispose();
   }
@@ -38,37 +42,54 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // QR Scanner Placeholder
+            // QR Scanner
             Expanded(
               flex: 2,
-              child: Container(
-                decoration: BoxDecoration(
-                  border: Border.all(color: Colors.grey[300]!),
-                  borderRadius: BorderRadius.circular(12),
-                  color: Colors.grey[50],
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: Stack(
                   children: [
-                    Icon(
-                      Icons.qr_code_scanner,
-                      size: 80,
-                      color: Colors.grey[400],
+                    MobileScanner(
+                      controller: _scannerController,
+                      // MobileScanner returns a BarcodeCapture with a list of barcodes
+                      onDetect: (capture) {
+                        if (_hasScanned || _isRecording) return;
+                        final barcodes = capture.barcodes;
+                        if (barcodes.isEmpty) return;
+                        final value = barcodes.first.rawValue;
+                        if (value == null || value.isEmpty) return;
+
+                        setState(() {
+                          _hasScanned = true;
+                        });
+
+                        Fluttertoast.showToast(
+                          msg: 'Scanned: $value',
+                          toastLength: Toast.LENGTH_SHORT,
+                        );
+
+                        // Assume QR contains Student ID directly
+                        _recordAttendance(value.trim());
+                      },
                     ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'QR Scanner',
-                      style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                        color: Colors.grey[600],
+                    Positioned(
+                      right: 12,
+                      bottom: 12,
+                      child: Row(
+                        children: [
+                          IconButton(
+                            icon: const Icon(Icons.flash_on),
+                            color: Colors.white,
+                            onPressed: () => _scannerController.toggleTorch(),
+                          ),
+                          const SizedBox(width: 8),
+                          IconButton(
+                            icon: const Icon(Icons.cameraswitch),
+                            color: Colors.white,
+                            onPressed: () => _scannerController.switchCamera(),
+                          ),
+                        ],
                       ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      'Camera scanning will be available in mobile app',
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: Colors.grey[500],
-                      ),
-                      textAlign: TextAlign.center,
                     ),
                   ],
                 ),
@@ -228,10 +249,9 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
       if (mounted) {
         setState(() {
           _isRecording = false;
+          _hasScanned = false; // allow new scans after each attempt
         });
       }
     }
   }
-
-
 }

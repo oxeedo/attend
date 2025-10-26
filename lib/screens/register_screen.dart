@@ -51,27 +51,84 @@ class _RegisterScreenState extends State<RegisterScreen> {
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
     
-    final success = await authProvider.register(
-      firstName: _firstNameController.text.trim(),
-      lastName: _lastNameController.text.trim(),
-      email: _emailController.text.trim(),
-      password: _passwordController.text,
-      department: _departmentController.text.trim().isEmpty ? null : _departmentController.text.trim(),
-      phoneNumber: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
-    );
+    try {
+      debugPrint('🔁 Starting registration for ${_emailController.text.trim()}');
+      final success = await authProvider.register(
+        firstName: _firstNameController.text.trim(),
+        lastName: _lastNameController.text.trim(),
+        email: _emailController.text.trim(),
+        password: _passwordController.text,
+        department: _departmentController.text.trim().isEmpty ? null : _departmentController.text.trim(),
+        phoneNumber: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
+      );
+      
+      debugPrint('🔒 registration success=$success, error="${authProvider.errorMessage}"');
 
-    if (!mounted) return;
+      if (!mounted) return;
 
-    if (success) {
-      context.go('/dashboard');
-    } else {
+      if (success) {
+        // Navigate to dashboard after successful registration
+        context.go('/dashboard');
+      } else {
+        // Handle specific registration errors
+        String errorMessage = authProvider.errorMessage ?? 'Registration failed';
+        Color errorColor = Colors.red;
+        
+        // Check for specific error messages
+        if (errorMessage.toLowerCase().contains('email') && 
+            (errorMessage.toLowerCase().contains('already') || 
+             errorMessage.toLowerCase().contains('exists') || 
+             errorMessage.toLowerCase().contains('taken') || 
+             errorMessage.toLowerCase().contains('in use'))) {
+          errorMessage = 'Email address already registered. Please use a different email or sign in.';
+        } else if (errorMessage.toLowerCase().contains('network') || 
+                  errorMessage.toLowerCase().contains('connection') || 
+                  errorMessage.toLowerCase().contains('timeout') || 
+                  errorMessage.toLowerCase().contains('unreachable')) {
+          errorMessage = 'Network error. Please check your internet connection.';
+          errorColor = Colors.orange;
+        }
+        
+        Fluttertoast.showToast(
+          msg: errorMessage,
+          toastLength: Toast.LENGTH_LONG,
+          gravity: ToastGravity.BOTTOM,
+          backgroundColor: errorColor,
+          textColor: Colors.white,
+        );
+        
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage), backgroundColor: errorColor),
+        );
+      }
+    } catch (e, st) {
+      debugPrint('❌ Registration exception: $e\n$st');
+      String errorMessage = e.toString();
+      Color errorColor = Colors.red;
+      
+      // Check for network-related exceptions
+      if (errorMessage.toLowerCase().contains('socket') || 
+          errorMessage.toLowerCase().contains('network') || 
+          errorMessage.toLowerCase().contains('connection') || 
+          errorMessage.toLowerCase().contains('timeout') || 
+          errorMessage.toLowerCase().contains('unreachable')) {
+        errorMessage = 'Network error. Please check your internet connection.';
+        errorColor = Colors.orange;
+      }
+      
       Fluttertoast.showToast(
-        msg: authProvider.errorMessage ?? 'Registration failed',
+        msg: errorMessage,
         toastLength: Toast.LENGTH_LONG,
         gravity: ToastGravity.BOTTOM,
-        backgroundColor: Colors.red,
+        backgroundColor: errorColor,
         textColor: Colors.white,
       );
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(errorMessage), backgroundColor: errorColor),
+        );
+      }
     }
   }
 
