@@ -50,19 +50,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
     }
 
     final authProvider = Provider.of<AuthProvider>(context, listen: false);
-    
+
     try {
-      debugPrint('🔁 Starting registration for ${_emailController.text.trim()}');
+      debugPrint(
+        '🔁 Starting registration for ${_emailController.text.trim()}',
+      );
       final success = await authProvider.register(
         firstName: _firstNameController.text.trim(),
         lastName: _lastNameController.text.trim(),
         email: _emailController.text.trim(),
         password: _passwordController.text,
-        department: _departmentController.text.trim().isEmpty ? null : _departmentController.text.trim(),
-        phoneNumber: _phoneController.text.trim().isEmpty ? null : _phoneController.text.trim(),
+        department: _departmentController.text.trim().isEmpty
+            ? null
+            : _departmentController.text.trim(),
+        phoneNumber: _phoneController.text.trim().isEmpty
+            ? null
+            : _phoneController.text.trim(),
       );
-      
-      debugPrint('🔒 registration success=$success, error="${authProvider.errorMessage}"');
+
+      debugPrint(
+        '🔒 registration success=$success, error="${authProvider.errorMessage}"',
+      );
 
       if (!mounted) return;
 
@@ -71,24 +79,27 @@ class _RegisterScreenState extends State<RegisterScreen> {
         context.go('/dashboard');
       } else {
         // Handle specific registration errors
-        String errorMessage = authProvider.errorMessage ?? 'Registration failed';
+        String errorMessage =
+            authProvider.errorMessage ?? 'Registration failed';
         Color errorColor = Colors.red;
-        
+
         // Check for specific error messages
-        if (errorMessage.toLowerCase().contains('email') && 
-            (errorMessage.toLowerCase().contains('already') || 
-             errorMessage.toLowerCase().contains('exists') || 
-             errorMessage.toLowerCase().contains('taken') || 
-             errorMessage.toLowerCase().contains('in use'))) {
-          errorMessage = 'Email address already registered. Please use a different email or sign in.';
-        } else if (errorMessage.toLowerCase().contains('network') || 
-                  errorMessage.toLowerCase().contains('connection') || 
-                  errorMessage.toLowerCase().contains('timeout') || 
-                  errorMessage.toLowerCase().contains('unreachable')) {
-          errorMessage = 'Network error. Please check your internet connection.';
+        if (errorMessage.toLowerCase().contains('email') &&
+            (errorMessage.toLowerCase().contains('already') ||
+                errorMessage.toLowerCase().contains('exists') ||
+                errorMessage.toLowerCase().contains('taken') ||
+                errorMessage.toLowerCase().contains('in use'))) {
+          errorMessage =
+              'Email address already registered. Please use a different email or sign in.';
+        } else if (errorMessage.toLowerCase().contains('network') ||
+            errorMessage.toLowerCase().contains('connection') ||
+            errorMessage.toLowerCase().contains('timeout') ||
+            errorMessage.toLowerCase().contains('unreachable')) {
+          errorMessage =
+              'Network error. Please check your internet connection.';
           errorColor = Colors.orange;
         }
-        
+
         Fluttertoast.showToast(
           msg: errorMessage,
           toastLength: Toast.LENGTH_LONG,
@@ -96,7 +107,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
           backgroundColor: errorColor,
           textColor: Colors.white,
         );
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage), backgroundColor: errorColor),
         );
@@ -105,17 +116,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
       debugPrint('❌ Registration exception: $e\n$st');
       String errorMessage = e.toString();
       Color errorColor = Colors.red;
-      
+
       // Check for network-related exceptions
-      if (errorMessage.toLowerCase().contains('socket') || 
-          errorMessage.toLowerCase().contains('network') || 
-          errorMessage.toLowerCase().contains('connection') || 
-          errorMessage.toLowerCase().contains('timeout') || 
+      if (errorMessage.toLowerCase().contains('socket') ||
+          errorMessage.toLowerCase().contains('network') ||
+          errorMessage.toLowerCase().contains('connection') ||
+          errorMessage.toLowerCase().contains('timeout') ||
           errorMessage.toLowerCase().contains('unreachable')) {
         errorMessage = 'Network error. Please check your internet connection.';
         errorColor = Colors.orange;
       }
-      
+
       Fluttertoast.showToast(
         msg: errorMessage,
         toastLength: Toast.LENGTH_LONG,
@@ -123,7 +134,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
         backgroundColor: errorColor,
         textColor: Colors.white,
       );
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text(errorMessage), backgroundColor: errorColor),
@@ -143,7 +154,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 20),
-              
+
               // Logo and Title
               Center(
                 child: Column(
@@ -164,24 +175,25 @@ class _RegisterScreenState extends State<RegisterScreen> {
                     const SizedBox(height: 16),
                     Text(
                       'Create Account',
-                      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[800],
-                      ),
+                      style: Theme.of(context).textTheme.headlineMedium
+                          ?.copyWith(
+                            fontWeight: FontWeight.bold,
+                            color: Colors.grey[800],
+                          ),
                     ),
                     const SizedBox(height: 8),
                     Text(
                       'Join our attendance tracking system',
-                      style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-                        color: Colors.grey[600],
-                      ),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyLarge?.copyWith(color: Colors.grey[600]),
                     ),
                   ],
                 ),
               ),
-              
+
               const SizedBox(height: 30),
-              
+
               // Registration Form
               Card(
                 elevation: 4,
@@ -202,7 +214,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 controller: _firstNameController,
                                 textCapitalization: TextCapitalization.words,
                                 textInputAction: TextInputAction.next,
-                                validator: RequiredValidator(errorText: 'First name is required'),
+                                validator: RequiredValidator(
+                                  errorText: 'First name is required',
+                                ).call,
                                 decoration: InputDecoration(
                                   labelText: 'First Name',
                                   hintText: 'John',
@@ -221,7 +235,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 controller: _lastNameController,
                                 textCapitalization: TextCapitalization.words,
                                 textInputAction: TextInputAction.next,
-                                validator: RequiredValidator(errorText: 'Last name is required'),
+                                validator: RequiredValidator(
+                                  errorText: 'Last name is required',
+                                ).call,
                                 decoration: InputDecoration(
                                   labelText: 'Last Name',
                                   hintText: 'Doe',
@@ -235,9 +251,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             ),
                           ],
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Email Field
                         TextFormField(
                           controller: _emailController,
@@ -246,7 +262,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           validator: MultiValidator([
                             RequiredValidator(errorText: 'Email is required'),
                             EmailValidator(errorText: 'Enter a valid email'),
-                          ]),
+                          ]).call,
                           decoration: InputDecoration(
                             labelText: 'Email',
                             hintText: 'john.doe@university.edu',
@@ -258,18 +274,24 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             fillColor: Colors.grey[50],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Password Field
                         TextFormField(
                           controller: _passwordController,
                           obscureText: !_isPasswordVisible,
                           textInputAction: TextInputAction.next,
                           validator: MultiValidator([
-                            RequiredValidator(errorText: 'Password is required'),
-                            MinLengthValidator(6, errorText: 'Password must be at least 6 characters'),
-                          ]),
+                            RequiredValidator(
+                              errorText: 'Password is required',
+                            ),
+                            MinLengthValidator(
+                              6,
+                              errorText:
+                                  'Password must be at least 6 characters',
+                            ),
+                          ]).call,
                           decoration: InputDecoration(
                             labelText: 'Password',
                             hintText: 'Enter your password',
@@ -293,15 +315,17 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             fillColor: Colors.grey[50],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Confirm Password Field
                         TextFormField(
                           controller: _confirmPasswordController,
                           obscureText: !_isConfirmPasswordVisible,
                           textInputAction: TextInputAction.next,
-                          validator: RequiredValidator(errorText: 'Please confirm your password'),
+                          validator: RequiredValidator(
+                            errorText: 'Please confirm your password',
+                          ).call,
                           decoration: InputDecoration(
                             labelText: 'Confirm Password',
                             hintText: 'Confirm your password',
@@ -314,7 +338,8 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                               onPressed: () {
                                 setState(() {
-                                  _isConfirmPasswordVisible = !_isConfirmPasswordVisible;
+                                  _isConfirmPasswordVisible =
+                                      !_isConfirmPasswordVisible;
                                 });
                               },
                             ),
@@ -325,9 +350,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             fillColor: Colors.grey[50],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Department Field
                         TextFormField(
                           controller: _departmentController,
@@ -344,9 +369,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             fillColor: Colors.grey[50],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 16),
-                        
+
                         // Phone Field
                         TextFormField(
                           controller: _phoneController,
@@ -364,20 +389,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                             fillColor: Colors.grey[50],
                           ),
                         ),
-                        
+
                         const SizedBox(height: 24),
-                        
+
                         // Register Button
                         Consumer<AuthProvider>(
                           builder: (context, authProvider, child) {
                             return SizedBox(
                               width: double.infinity,
                               child: ElevatedButton(
-                                onPressed: authProvider.isLoading ? null : _handleRegister,
+                                onPressed: authProvider.isLoading
+                                    ? null
+                                    : _handleRegister,
                                 style: ElevatedButton.styleFrom(
-                                  backgroundColor: Theme.of(context).colorScheme.primary,
+                                  backgroundColor: Theme.of(
+                                    context,
+                                  ).colorScheme.primary,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 16),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -388,7 +419,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         width: 20,
                                         child: CircularProgressIndicator(
                                           strokeWidth: 2,
-                                          valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                Colors.white,
+                                              ),
                                         ),
                                       )
                                     : const Text(
@@ -407,9 +441,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
                   ),
                 ),
               ),
-              
+
               const SizedBox(height: 24),
-              
+
               // Sign In Link
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,

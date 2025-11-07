@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:fluttertoast/fluttertoast.dart';
 import '../services/attendance_service.dart';
-import '../services/student_service.dart';
 import '../models/attendance.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
@@ -95,18 +94,18 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 32),
-            
+
             Text(
               'Manual Entry',
-              style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                fontWeight: FontWeight.bold,
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Manual Entry Form
             Form(
               key: _formKey,
@@ -132,13 +131,15 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                     },
                     onFieldSubmitted: (_) => _recordAttendanceFromForm(),
                   ),
-                  
+
                   const SizedBox(height: 24),
-                  
+
                   SizedBox(
                     width: double.infinity,
                     child: ElevatedButton(
-                      onPressed: _isRecording ? null : _recordAttendanceFromForm,
+                      onPressed: _isRecording
+                          ? null
+                          : _recordAttendanceFromForm,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Theme.of(context).colorScheme.primary,
                         foregroundColor: Colors.white,
@@ -153,7 +154,9 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                               width: 20,
                               child: CircularProgressIndicator(
                                 strokeWidth: 2,
-                                valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                                valueColor: AlwaysStoppedAnimation<Color>(
+                                  Colors.white,
+                                ),
                               ),
                             )
                           : const Text(
@@ -168,14 +171,14 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             Text(
               'Enter the student ID to record their attendance for today\'s session.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Colors.grey[600],
-              ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: Colors.grey[600]),
               textAlign: TextAlign.center,
             ),
           ],
@@ -191,7 +194,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
     }
   }
 
-  Future<void> _recordAttendance(String studentId) async {
+  Future<void> _recordAttendance(String studentIdOrQrValue) async {
     if (_isRecording) return;
 
     setState(() {
@@ -199,36 +202,25 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
     });
 
     try {
-      // First, verify the student exists
-      final studentsResult = await StudentService.getStudents(search: studentId);
-      if (!studentsResult.success) {
-        throw Exception('Failed to verify student');
-      }
-
-      final student = studentsResult.students.firstWhere(
-        (s) => s.studentId == studentId,
-        orElse: () => throw Exception('Student not found'),
-      );
-
-      // Record attendance
+      // Record attendance using the QR value directly as the studentId
       final result = await AttendanceService.recordAttendance(
-        studentId: student.id,
+        studentId: studentIdOrQrValue,
         courseId: 'default-course', // TODO: Allow course selection
         status: AttendanceStatus.present,
       );
 
       if (result.success) {
         Fluttertoast.showToast(
-          msg: 'Attendance recorded for ${student.firstName} ${student.lastName}',
+          msg: 'Attendance recorded',
           toastLength: Toast.LENGTH_LONG,
           gravity: ToastGravity.BOTTOM,
           backgroundColor: Colors.green,
           textColor: Colors.white,
         );
-        
+
         // Clear the form
         _studentIdController.clear();
-        
+
         // Navigate back to dashboard after a short delay
         await Future.delayed(const Duration(seconds: 1));
         if (mounted) {

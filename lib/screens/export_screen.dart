@@ -19,7 +19,6 @@ class _ExportScreenState extends State<ExportScreen> {
 
   final List<String> _exportTypes = [
     'attendance',
-    'students',
     'summary',
   ];
 
@@ -62,6 +61,12 @@ class _ExportScreenState extends State<ExportScreen> {
   }
 
   Future<void> _performExport() async {
+    // Validate date range before exporting
+    if (_startDate != null && _endDate != null && _startDate!.isAfter(_endDate!)) {
+      _showError('Start date must be before end date');
+      return;
+    }
+
     setState(() {
       _isExporting = true;
     });
@@ -73,6 +78,7 @@ class _ExportScreenState extends State<ExportScreen> {
         case 'attendance':
           result = await ExportService.exportAttendanceToCsv(
             startDate: _startDate,
+            endDate: _endDate,
             status: _statusFilter,
           );
           break;
@@ -93,21 +99,19 @@ class _ExportScreenState extends State<ExportScreen> {
       }
 
       if (result.success && result.content != null && result.fileName != null) {
-        // Trigger download
-        ExportService.downloadFile(
+        final filePath = await ExportService.downloadFile(
           result.content!,
           result.fileName!,
           result.contentType ?? 'text/csv',
         );
 
-        // Show success message
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
-              content: Text(result.message ?? 'Export completed successfully'),
+              content: Text('Export successful! File saved to $filePath'),
               backgroundColor: Colors.green,
               action: SnackBarAction(
-                label: 'View Content',
+                label: 'Preview',
                 onPressed: () => _showExportPreview(result.content!, result.fileName!),
               ),
             ),
@@ -190,7 +194,6 @@ class _ExportScreenState extends State<ExportScreen> {
                 color: Colors.grey[600],
               ),
             ),
-            
             const SizedBox(height: 32),
 
             // Export Type Selection
@@ -207,7 +210,6 @@ class _ExportScreenState extends State<ExportScreen> {
                       ),
                     ),
                     const SizedBox(height: 16),
-                    
                     ...ListTile.divideTiles(
                       context: context,
                       tiles: [
@@ -215,17 +217,6 @@ class _ExportScreenState extends State<ExportScreen> {
                           title: const Text('Attendance Records'),
                           subtitle: const Text('Detailed attendance data with timestamps'),
                           value: 'attendance',
-                          groupValue: _exportType,
-                          onChanged: (value) {
-                            setState(() {
-                              _exportType = value!;
-                            });
-                          },
-                        ),
-                        RadioListTile<String>(
-                          title: const Text('Student List'),
-                          subtitle: const Text('Complete student directory with contact info'),
-                          value: 'students',
                           groupValue: _exportType,
                           onChanged: (value) {
                             setState(() {
@@ -302,7 +293,7 @@ class _ExportScreenState extends State<ExportScreen> {
                       if (_exportType == 'attendance') ...[
                         const SizedBox(height: 16),
                         DropdownButtonFormField<AttendanceStatus?>(
-                          value: _statusFilter,
+                          initialValue: _statusFilter,
                           decoration: const InputDecoration(
                             labelText: 'Status Filter',
                             border: OutlineInputBorder(),

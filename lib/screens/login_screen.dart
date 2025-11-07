@@ -138,7 +138,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           validator: MultiValidator([
                             RequiredValidator(errorText: 'Email is required'),
                             EmailValidator(errorText: 'Enter a valid email'),
-                          ]),
+                          ]).call,
                           decoration: InputDecoration(
                             labelText: 'Email',
                             hintText: 'Enter your email',
@@ -157,7 +157,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           textInputAction: TextInputAction.done,
                           validator: RequiredValidator(
                             errorText: 'Password is required',
-                          ),
+                          ).call,
                           onFieldSubmitted: (_) => _handleLogin(),
                           decoration: InputDecoration(
                             labelText: 'Password',

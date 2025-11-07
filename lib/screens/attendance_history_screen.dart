@@ -1,28 +1,30 @@
 import 'package:flutter/material.dart';
+import 'package:frontend/models/student.dart';
 import 'package:intl/intl.dart';
 import '../models/attendance.dart';
-import '../models/student.dart';
 import '../services/attendance_service.dart';
-import '../services/student_service.dart';
 
 class AttendanceHistoryScreen extends StatefulWidget {
   const AttendanceHistoryScreen({super.key});
 
   @override
-  State<AttendanceHistoryScreen> createState() => _AttendanceHistoryScreenState();
+  State<AttendanceHistoryScreen> createState() =>
+      _AttendanceHistoryScreenState();
 }
 
 class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
-  List<Map<String, dynamic>> _attendanceRecords = [];
-  List<Student> _students = [];
   bool _isLoading = false;
-  String? _selectedStudentId;
   DateTime? _selectedDate;
-  String _selectedStatus = 'all';
-  int _currentPage = 1;
-  int _itemsPerPage = 20;
+  String? _selectedStudentId; // Declare selected student ID
+  String _selectedStatus = 'all'; // keep this, remove any duplicate declaration
+  DateTime? _startDate;           // ensure these exist only once
+  DateTime? _endDate;
+  List<Map<String, dynamic>> _attendanceRecords = [];
+  final int _currentPage = 1;
+  final int _itemsPerPage = 20;
 
   final List<String> _statusOptions = ['all', 'present', 'absent', 'late'];
+  List<Student> _students = []; // Define your students list
 
   @override
   void initState() {
@@ -36,12 +38,6 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
     });
 
     try {
-      // Load students for filter dropdown
-      final studentsResult = await StudentService.getStudents(limit: 100);
-      if (studentsResult.success) {
-        _students = studentsResult.students;
-      }
-
       // Load attendance records
       await _loadAttendanceRecords();
     } catch (e) {
@@ -55,32 +51,37 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 
   Future<void> _loadAttendanceRecords() async {
     try {
-      final result = await AttendanceService.getAttendanceRecords(
-        studentId: _selectedStudentId,
-        startDate: _selectedDate,
-        endDate: _selectedDate?.add(const Duration(days: 1)),
-        page: _currentPage,
-        limit: _itemsPerPage,
+      final result = await AttendanceService.getExternalAttendanceRecords(
+        page: 1,
+        limit: 100,
+        startDate: _startDate,
+        endDate: _endDate,
       );
 
-      if (result['success'] == true && result['data'] != null) {
+      if (result['success'] == true) {
+        var records = List<Map<String, dynamic>>.from(result['data'] ?? []);
+
+        // Apply status filter only when not 'all'
+        if (_selectedStatus != 'all' && _selectedStatus.isNotEmpty) {
+          records = records
+              .where((r) => (r['status'] ?? '').toString() == _selectedStatus)
+              .toList();
+        }
+
         setState(() {
-          _attendanceRecords = List<Map<String, dynamic>>.from(result['data']);
+          _attendanceRecords = records;
         });
       } else {
-        _showError(result['message'] ?? 'Failed to load attendance records');
+        _showError(result['message'] ?? 'Failed to fetch attendance data');
       }
     } catch (e) {
-      _showError('Error loading attendance: ${e.toString()}');
+      _showError('Error loading attendance: $e');
     }
   }
 
   void _showError(String message) {
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: Colors.red,
-      ),
+      SnackBar(content: Text(message), backgroundColor: Colors.red),
     );
   }
 
@@ -102,30 +103,10 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
 
   void _clearFilters() {
     setState(() {
-      _selectedStudentId = null;
       _selectedDate = null;
       _selectedStatus = 'all';
     });
     _loadAttendanceRecords();
-  }
-
-  String _getStudentName(String studentId) {
-    final student = _students.firstWhere(
-      (s) => s.id == studentId,
-      orElse: () => Student(
-        id: studentId,
-        firstName: 'Unknown',
-        lastName: 'Student',
-        studentId: studentId,
-        department: 'Unknown',
-        course: 'Unknown',
-        year: 1,
-        enrollmentDate: DateTime.now(),
-        createdAt: DateTime.now(),
-        updatedAt: DateTime.now(),
-      ),
-    );
-    return '${student.firstName} ${student.lastName}';
   }
 
   Color _getStatusColor(AttendanceStatus status) {
@@ -199,21 +180,28 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     // Student Filter
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _selectedStudentId,
+                        initialValue: _selectedStudentId,
                         decoration: const InputDecoration(
                           labelText: 'Student',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
                         items: [
                           const DropdownMenuItem<String>(
                             value: null,
                             child: Text('All Students'),
                           ),
-                          ..._students.map((student) => DropdownMenuItem<String>(
-                            value: student.id,
-                            child: Text('${student.firstName} ${student.lastName}'),
-                          )),
+                          ..._students.map(
+                            (student) => DropdownMenuItem<String>(
+                              value: student.id,
+                              child: Text(
+                                '${student.firstName} ${student.lastName}',
+                              ),
+                            ),
+                          ),
                         ],
                         onChanged: (value) {
                           setState(() {
@@ -227,16 +215,23 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                     // Status Filter
                     Expanded(
                       child: DropdownButtonFormField<String>(
-                        value: _selectedStatus,
+                        initialValue: _selectedStatus,
                         decoration: const InputDecoration(
                           labelText: 'Status',
                           border: OutlineInputBorder(),
-                          contentPadding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          contentPadding: EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
                         ),
-                        items: _statusOptions.map((status) => DropdownMenuItem<String>(
-                          value: status,
-                          child: Text(status.toUpperCase()),
-                        )).toList(),
+                        items: _statusOptions
+                            .map(
+                              (status) => DropdownMenuItem<String>(
+                                value: status,
+                                child: Text(status.toUpperCase()),
+                              ),
+                            )
+                            .toList(),
                         onChanged: (value) {
                           if (value != null) {
                             setState(() {
@@ -259,7 +254,9 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
                         icon: const Icon(Icons.calendar_today),
                         label: Text(
                           _selectedDate != null
-                              ? DateFormat('MMM dd, yyyy').format(_selectedDate!)
+                              ? DateFormat(
+                                  'MMM dd, yyyy',
+                                ).format(_selectedDate!)
                               : 'Select Date',
                         ),
                       ),
@@ -282,114 +279,111 @@ class _AttendanceHistoryScreenState extends State<AttendanceHistoryScreen> {
               ],
             ),
           ),
-          
+
           // Records List
           Expanded(
             child: _isLoading
                 ? const Center(child: CircularProgressIndicator())
                 : _attendanceRecords.isEmpty
-                    ? Center(
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Icon(
-                              Icons.history,
-                              size: 64,
-                              color: Colors.grey[400],
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'No attendance records found',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                            const SizedBox(height: 8),
-                            Text(
-                              'Try adjusting your filters or add some attendance records',
-                              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                                color: Colors.grey[500],
-                              ),
-                              textAlign: TextAlign.center,
-                            ),
-                          ],
+                ? Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.history, size: 64, color: Colors.grey[400]),
+                        const SizedBox(height: 16),
+                        Text(
+                          'No attendance records found',
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: Colors.grey[600]),
                         ),
-                      )
-                    : RefreshIndicator(
-                        onRefresh: _loadAttendanceRecords,
-                        child: ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: _attendanceRecords.length,
-                          itemBuilder: (context, index) {
-                            final record = _attendanceRecords[index];
-                            final studentId = record['student']?['_id'] ?? record['student'];
-                            final studentName = _getStudentName(studentId);
-                            final status = AttendanceStatus.values.firstWhere(
-                              (s) => s.name == record['status'],
-                              orElse: () => AttendanceStatus.present,
-                            );
-                            final statusColor = _getStatusColor(status);
-                            final statusIcon = _getStatusIcon(status);
-                            
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 8),
-                              child: ListTile(
-                                leading: CircleAvatar(
-                                  backgroundColor: statusColor.withOpacity(0.1),
-                                  child: Icon(
-                                    statusIcon,
-                                    color: statusColor,
-                                    size: 20,
+                        const SizedBox(height: 8),
+                        Text(
+                          'Try adjusting your filters or add some attendance records',
+                          style: Theme.of(context).textTheme.bodyMedium
+                              ?.copyWith(color: Colors.grey[500]),
+                          textAlign: TextAlign.center,
+                        ),
+                      ],
+                    ),
+                  )
+                : RefreshIndicator(
+                    onRefresh: _loadAttendanceRecords,
+                    child: ListView.builder(
+                      padding: const EdgeInsets.all(16),
+                      itemCount: _attendanceRecords.length,
+                      itemBuilder: (context, index) {
+                        final record = _attendanceRecords[index];
+                        final status = AttendanceStatus.values.firstWhere(
+                          (s) => s.name == record['status'],
+                          orElse: () => AttendanceStatus.present,
+                        );
+                        final statusColor = _getStatusColor(status);
+                        final statusIcon = _getStatusIcon(status);
+
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          child: ListTile(
+                            leading: CircleAvatar(
+                              backgroundColor: statusColor.withOpacity(0.1),
+                              child: Icon(
+                                statusIcon,
+                                color: statusColor,
+                                size: 20,
+                              ),
+                            ),
+                            title: Text(
+                              'Attendance Record',
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  DateFormat('MMM dd, yyyy - HH:mm').format(
+                                    DateTime.tryParse(record['date']) ??
+                                        DateTime.now(),
                                   ),
                                 ),
-                                title: Text(
-                                  studentName,
-                                  style: const TextStyle(fontWeight: FontWeight.w600),
-                                ),
-                                subtitle: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      DateFormat('MMM dd, yyyy - HH:mm').format(
-                                        DateTime.tryParse(record['date']) ?? DateTime.now()
-                                      ),
-                                    ),
-                                    if (record['notes']?.isNotEmpty == true)
-                                      Text(
-                                        record['notes'],
-                                        style: TextStyle(
-                                          fontStyle: FontStyle.italic,
-                                          color: Colors.grey[600],
-                                        ),
-                                      ),
-                                  ],
-                                ),
-                                trailing: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 12,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: statusColor.withOpacity(0.1),
-                                    borderRadius: BorderRadius.circular(12),
-                                    border: Border.all(
-                                      color: statusColor.withOpacity(0.3),
-                                    ),
-                                  ),
-                                  child: Text(
-                                    (record['status'] ?? 'present').toString().toUpperCase(),
+                                if (record['notes']?.isNotEmpty == true)
+                                  Text(
+                                    record['notes'],
                                     style: TextStyle(
-                                      color: statusColor,
-                                      fontWeight: FontWeight.bold,
-                                      fontSize: 12,
+                                      fontStyle: FontStyle.italic,
+                                      color: Colors.grey[600],
                                     ),
                                   ),
+                              ],
+                            ),
+                            trailing: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 4,
+                              ),
+                              decoration: BoxDecoration(
+                                color: statusColor.withOpacity(0.1),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(
+                                  color: statusColor.withOpacity(0.3),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ),
+                              child: Text(
+                                (record['status'] ?? 'present')
+                                    .toString()
+                                    .toUpperCase(),
+                                style: TextStyle(
+                                  color: statusColor,
+                                  fontWeight: FontWeight.bold,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
           ),
         ],
       ),

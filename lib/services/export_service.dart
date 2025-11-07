@@ -1,9 +1,12 @@
+import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import '../models/attendance.dart';
-import '../models/student.dart';
 import '../services/attendance_service.dart';
 import '../services/student_service.dart';
+import 'package:http/http.dart' as http;
+import 'api_service.dart';
 
 class ExportService {
   // Export attendance data to CSV format (which can be opened in Excel)
@@ -14,77 +17,44 @@ class ExportService {
     AttendanceStatus? status,
   }) async {
     try {
-      // Get attendance records
-      final attendanceResult = await AttendanceService.getAttendanceRecords(
-        studentId: studentId,
-        startDate: startDate,
-        endDate: endDate,
-        limit: 1000,
-      );
+      // Build query params for the external CSV export endpoint
+      final queryParams = <String, String>{};
+      if (studentId != null && studentId.isNotEmpty) {
+        queryParams['studentId'] = studentId;
+      }
+      if (startDate != null) {
+        queryParams['startDate'] = startDate.toIso8601String();
+      }
+      if (endDate != null) {
+        queryParams['endDate'] = endDate.toIso8601String();
+      }
+      if (status != null) {
+        queryParams['status'] = status.name;
+      }
 
-      if (attendanceResult['success'] != true || attendanceResult['data'] == null) {
+      final uri = Uri.parse('https://att-api.agropaddi.ng/api/attendance/export/csv')
+          .replace(queryParameters: queryParams);
+
+      // Call external endpoint with auth headers
+      final response = await http.get(uri, headers: await ApiService.getHeaders());
+
+      if (response.statusCode == 200) {
+        final fileName =
+            'attendance_export.csv';
+
         return ExportResult(
-          success: false,
-          message: 'Failed to fetch attendance data',
+          success: true,
+          fileName: fileName,
+          content: response.body,
+          contentType: 'text/csv',
+          message: 'Attendance CSV exported successfully',
         );
       }
-
-      // Get student data for names
-      final studentsResult = await StudentService.getStudents(limit: 1000);
-      if (!studentsResult.success) {
-        return ExportResult(
-          success: false,
-          message: 'Failed to fetch student data',
-        );
-      }
-
-      final students = {
-        for (var student in studentsResult.students)
-          student.id: student
-      };
-
-      // Create CSV content
-      final csvLines = <String>[];
-      
-      // Add header
-      csvLines.add('Student ID,Student Name,Date,Time,Status,Course,Session Type,Location,Notes');
-      
-      // Add data rows
-      for (final record in List<Map<String, dynamic>>.from(attendanceResult['data'])) {
-        final studentId = record['student']['_id'] ?? record['student'];
-        final student = students[studentId];
-        final studentName = student != null 
-            ? '${student.firstName} ${student.lastName}'
-            : record['student']['firstName'] != null 
-                ? '${record['student']['firstName']} ${record['student']['lastName']}'
-                : 'Unknown Student';
-        
-        final date = DateTime.tryParse(record['date']) ?? DateTime.now();
-        
-        final line = [
-          record['student']['studentId'] ?? 'Unknown',
-          studentName,
-          DateFormat('yyyy-MM-dd').format(date),
-          DateFormat('HH:mm:ss').format(date),
-          record['status'] ?? 'present',
-          record['course']?['name'] ?? 'N/A',
-          record['sessionType'] ?? 'lecture',
-          record['location'] ?? 'N/A',
-          (record['notes'] ?? '').replaceAll(',', ';'), // Replace commas to avoid CSV issues
-        ].map((field) => '"$field"').join(',');
-        
-        csvLines.add(line);
-      }
-
-      final csvContent = csvLines.join('\n');
-      final fileName = 'attendance_export_${DateFormat('yyyyMMdd_HHmmss').format(DateTime.now())}.csv';
 
       return ExportResult(
-        success: true,
-        fileName: fileName,
-        content: csvContent,
-        contentType: 'text/csv',
-        message: 'Attendance data exported successfully',
+        success: false,
+        message:
+            'Export failed (${response.statusCode}): ${response.reasonPhrase ?? 'Unknown error'}',
       );
     } catch (e) {
       return ExportResult(
@@ -158,7 +128,7 @@ class ExportService {
     DateTime? endDate,
   }) async {
     try {
-      final attendanceResult = await AttendanceService.getAttendanceRecords(
+      final attendanceResult = await AttendanceService.getExternalAttendanceRecords(
         startDate: startDate,
         endDate: endDate,
         limit: 1000,
@@ -253,16 +223,23 @@ class ExportService {
     }
   }
 
-  // Download file in web browser
-  static void downloadFile(String content, String fileName, String mimeType) {
+  // Download file for non-web platforms
+  static Future<String> downloadFile(String content, String fileName, String mimeType) async {
     if (kIsWeb) {
-      // For web platform, we would use dart:html to trigger download
-      // This is a simplified version - in a real app you'd use proper web download
-      debugPrint('Download triggered: $fileName');
-      debugPrint('Content preview: ${content.substring(0, content.length > 200 ? 200 : content.length)}...');
+      // Web download logic remains unchanged (placeholder)
+      debugPrint('Download triggered for web: $fileName');
+      return 'Web download initiated';
     } else {
-      // For mobile/desktop, you would use file system APIs
-      debugPrint('File would be saved: $fileName');
+      // Get the directory for saving the file
+      final directory = await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+      final filePath = '${directory.path}/$fileName';
+      final file = File(filePath);
+
+      // Write the file
+      await file.writeAsString(content);
+      
+      debugPrint('File saved to: $filePath');
+      return filePath;
     }
   }
 }

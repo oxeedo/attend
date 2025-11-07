@@ -29,7 +29,7 @@ class AttendanceService {
       if (checkInTime != null) body['checkInTime'] = checkInTime.toIso8601String();
       if (date != null) body['date'] = date.toIso8601String();
 
-      final response = await ApiService.post('/attendance', body: body);
+      final response = await ApiService.post('api/attendance', body: body);
 
       if (response.isSuccess && response.data['success'] == true) {
         return AttendanceResult(
@@ -37,12 +37,12 @@ class AttendanceService {
           attendance: Attendance.fromJson(response.data['data']),
           message: response.data['message'],
         );
-      } else {
-        return AttendanceResult(
-          success: false,
-          message: response.data['message'] ?? 'Failed to record attendance',
-        );
       }
+
+      return AttendanceResult(
+        success: false,
+        message: response.data?['message'] ?? 'Failed to record attendance',
+      );
     } catch (e) {
       return AttendanceResult(
         success: false,
@@ -69,7 +69,7 @@ class AttendanceService {
       if (location != null) body['location'] = location;
       if (date != null) body['date'] = date.toIso8601String();
 
-      final response = await ApiService.post('/attendance/bulk', body: body);
+      final response = await ApiService.post('api/attendance/bulk', body: body);
 
       if (response.isSuccess && response.data['success'] == true) {
         final data = response.data['data'];
@@ -124,7 +124,7 @@ class AttendanceService {
       if (endDate != null) queryParams['endDate'] = endDate.toIso8601String();
       if (instructorId != null) queryParams['instructorId'] = instructorId;
 
-      final response = await ApiService.get('/attendance', queryParams: queryParams);
+      final response = await ApiService.get('api/attendance', queryParams: queryParams);
 
       if (response.isSuccess && response.data['success'] == true) {
         final List<dynamic> attendanceJson = response.data['data'] ?? [];
@@ -168,7 +168,7 @@ class AttendanceService {
       if (startDate != null) queryParams['startDate'] = startDate.toIso8601String();
       if (endDate != null) queryParams['endDate'] = endDate.toIso8601String();
 
-      final response = await ApiService.get('/attendance/student/$studentId', queryParams: queryParams);
+      final response = await ApiService.get('api/attendance/student/:studentId', queryParams: queryParams);
 
       if (response.isSuccess && response.data['success'] == true) {
         final data = response.data['data'];
@@ -208,7 +208,7 @@ class AttendanceService {
       if (date != null) queryParams['date'] = date.toIso8601String();
       if (sessionType != null) queryParams['sessionType'] = sessionType.name;
 
-      final response = await ApiService.get('/attendance/course/$courseId', queryParams: queryParams);
+      final response = await ApiService.get('api/attendance/course/$courseId', queryParams: queryParams);
 
       if (response.isSuccess && response.data['success'] == true) {
         final data = response.data['data'];
@@ -310,13 +310,16 @@ class AttendanceService {
     }
   }
 
-  static Future<Map<String, dynamic>> getAttendanceRecords({
+  static Future<Map<String, dynamic>> getExternalAttendanceRecords({
     String? studentId,
     String? courseId,
     DateTime? startDate,
     DateTime? endDate,
     int page = 1,
     int limit = 10,
+    AttendanceStatus? status,
+    SessionType? sessionType,
+    String? instructorId,
   }) async {
     try {
       final Map<String, String> queryParams = {
@@ -328,8 +331,11 @@ class AttendanceService {
       if (courseId != null) queryParams['courseId'] = courseId;
       if (startDate != null) queryParams['startDate'] = startDate.toIso8601String();
       if (endDate != null) queryParams['endDate'] = endDate.toIso8601String();
+      if (status != null) queryParams['status'] = status.name;
+      if (sessionType != null) queryParams['sessionType'] = sessionType.name;
+      if (instructorId != null) queryParams['instructorId'] = instructorId;
 
-      final uri = Uri.parse('${ApiService.baseUrl}/attendance').replace(
+      final uri = Uri.parse('https://att-api.agropaddi.ng/api/attendance').replace(
         queryParameters: queryParams,
       );
 
@@ -348,7 +354,7 @@ class AttendanceService {
       } else {
         return {
           'success': false,
-          'message': 'Failed to fetch attendance records',
+          'message': 'Failed to fetch attendance from external API',
         };
       }
     } catch (e) {
